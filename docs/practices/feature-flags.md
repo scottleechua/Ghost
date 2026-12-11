@@ -72,8 +72,8 @@ call site. It is a short cleanup step, not a permanent home for released flags.
 1. Add the key to `PRIVATE_FEATURES` or `PUBLIC_BETA_FEATURES` in
    `ghost/core/shared/labs.js`.
 2. Add the matching toggle to
-   `apps/admin/src/settings/advanced/labs/private-features.tsx` or
-   `apps/admin/src/settings/advanced/labs/beta-features.tsx`.
+   `clients/admin/src/settings/advanced/labs/private-features.tsx` or
+   `clients/admin/src/settings/advanced/labs/beta-features.tsx`.
 3. Gate the server and browser behavior that must ship together.
 4. Add tests for both the enabled and disabled behavior.
 5. Update and review the Admin config and settings API snapshots.
@@ -129,7 +129,7 @@ compatibility branches, without changing ordinary component calls. Document
 milestone-specific scope and exclusions alongside the affected design.
 
 Content-list and table row behavior follows Shade's
-[Lists and tables contract](../../apps/shade/src/docs/list-rows.mdx#shared-defaults)
+[Lists and tables contract](../../clients/shade/src/docs/list-rows.mdx#shared-defaults)
 in both the current and upcoming UI. Row alignment, feedback, primary actions
 and press behavior are shared defaults, independent of `admin7Design`.
 
@@ -169,7 +169,9 @@ preference. It also lists Ghost(Pro) with Settings, moves Help and Feedback to
 the account menu and runs the member map full bleed. On desktop, except for
 Contributors, the admin sits in a frame whose top bar holds the Ghost and View
 site places, search and the site's numbers (Online, Members and MRR, for staff
-with admin access), so View site and search leave the sidebar. The frame closes
+with admin access), so View site and search leave the sidebar. Ghost leads home,
+which in the frame is Posts for Editors, Super Editors and Authors, whose home
+is otherwise View site. The frame closes
 around the editor and automation editor, and its sides retract on View site. Inside the frame, list pages show their title
 large above a sticky header that takes it over as the page scrolls: Admin's
 layout turns this on through Shade's `PageChromeProvider`.
@@ -220,8 +222,13 @@ looser letter spacing through `--tracking-section-heading` at -0.01em.
 The `admin7Design` milestone also gives text-entry fields 4px corners and 14px
 text. Checkboxes, radios, Filter bar items and Koenig keep their current look.
 
-The `admin7Design` milestone also makes colored banners a flat color with darker
-shades of it for text and no outline.
+The color palette and semantic colors, flat chart and decorative fills, colored
+banners, member activity icon/background colors on individual member screens,
+and tonal initials avatars are generally available, independent of `admin7Design`.
+Each theme uses the same palette regardless of the flag. The all-members activity
+list keeps neutral event icons alongside its tonal member avatars.
+The flag still controls layouts, typography, navigation, control treatment and
+corners. Colored banners use a flat fill with darker text and no outline.
 
 The `admin7Design` milestone also gives cards 8px corners and makes large titles
 and the space above them follow the width of the page area.
@@ -276,17 +283,20 @@ and social cards share one pane with a tab each.
 
 ### Mobile hardening
 
-`admin7Mobile` is an opt-in private flag, independent of `admin7Design`.
-Admin passes it to ShadeApp; shared components read `useShade().admin7Mobile`,
-and ShadeApp and portal scopes carry `data-admin7-mobile`. It defaults off in
-standalone Shade consumers too. Available width selects the responsive layout;
-the flag only enables the improvements. Keep changes at their owning component
-or layout boundary and reuse data and interaction logic.
+The first two mobile-hardening milestones (global layout and shared components)
+are enabled by default. Their responsive layouts depend on available width,
+not `admin7Mobile`.
 
-Use [Admin session overrides](#admin-session-overrides) to preview the flag.
+`admin7Mobile` remains an opt-in private flag for follow-up milestones, independent
+of `admin7Design`. Admin passes it to ShadeApp; shared components can read
+`useShade().admin7Mobile`, and ShadeApp and portal scopes carry
+`data-admin7-mobile`. It defaults off in standalone Shade consumers too.
+Keep new changes at their owning component or layout boundary and reuse data
+and interaction logic.
+
+Use [Admin session overrides](#admin-session-overrides) to preview follow-up work.
 Network, Automations/Apps, and the editor are outside this project's scope.
-Remove the old branches and this switch when the responsive behavior becomes
-the default.
+Remove the remaining gates and flag infrastructure after those milestones ship.
 
 ## How values are resolved
 

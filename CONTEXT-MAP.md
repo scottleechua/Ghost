@@ -4,7 +4,7 @@
 
 ### Portal
 
-Path: `apps/portal/CONTEXT.md`
+Path: `clients/portal/CONTEXT.md`
 
 Portal is the visitor-facing membership widget embedded on a Ghost site — the modal that handles member signup, sign-in, paid subscription checkout, offers, and account management.
 
@@ -52,7 +52,7 @@ Authentication and Authorization covers how Ghost works out who made a request a
 
 ### Better Auth
 
-Path: `ghost/core/server/auth/better-auth/CONTEXT.md`
+Path: `ghost/shared/better-auth/CONTEXT.md`
 
 Better Auth covers how staff users sign in, stay signed in and keep a password when a site runs the Better Auth engine, and the parts of that the legacy engine shares.
 
