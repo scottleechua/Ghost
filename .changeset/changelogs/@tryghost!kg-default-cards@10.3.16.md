@@ -1,6 +1,8 @@
-## 10.3.14
+## 10.3.16
 
 ### Patch Changes
+
+- Updated dependencies
 
 - Updated dependencies
 

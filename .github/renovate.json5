@@ -22,6 +22,11 @@
   branchConcurrentLimit: 20,
   // Keep manually-closed immortal/grouped PRs closed unless explicitly
   // reopened from the Dependency Dashboard.
+  // Side effect: with 'never', Renovate also turns automerge off for any PR
+  // whose branch and title match an earlier merged PR ("Disabled because a
+  // matching PR was automerged previously"). Recurring automerge groups have
+  // the same title every time, so their package rules set 'auto' to keep
+  // automerging.
   recreateWhen: 'never',
   // pnpm lockfile generation (`pnpm install --lockfile-only` across all 20
   // workspace projects — a ~47k-line, ~4300-entry lockfile) needs well over
@@ -41,14 +46,18 @@
     // Renovate 45 stopped adding security updates to pnpm-workspace.yaml's
     // minimumReleaseAgeExclude by default. Keep the pre-45 behaviour so a
     // security PR's frozen install isn't held back by pnpm's release-age gate.
-    pnpmMinimumReleaseAgeExcludeSecurityUpdates: true,
+    minimumReleaseAgeExcludeSecurityUpdates: true,
   },
-  // `pnpmDedupe` intentionally NOT in postUpdateOptions — Renovate dedupes
-  // on its Linux runner, but `pnpm install` on macOS produces a different
-  // lockfile (platform-sensitive peer-suffix resolution), so every stale
-  // Renovate branch fails --frozen-lockfile. Upstream: pnpm/pnpm#10258,
-  // renovatebot/renovate#31867. Ad-hoc `pnpm dedupe` PR or scheduled
-  // lockFileMaintenance when bloat becomes a problem.
+  // pnpm-workspace.yaml sets `autoDedupe`, so every `pnpm install` dedupes.
+  // pnpm doesn't dedupe on `pnpm update`, which Renovate runs for
+  // lockfile-only updates (`-lockfile` branches, such as tldts within its
+  // caret range). Those PRs committed a lockfile that the next
+  // `pnpm install` changed again (cea0dd0, 88c820d). `pnpmDedupe` makes
+  // Renovate run `pnpm dedupe` afterwards, which writes the same lockfile as
+  // `pnpm install`; CI's Setup job checks this with `pnpm dedupe --check`.
+  // Replaces the shared preset's `yarnDedupeHighest`; Ghost has no Yarn
+  // lockfiles.
+  postUpdateOptions: ['pnpmDedupe'],
   // We have to disable platform based automerge (forcing renovate to do it manually)
   // as otherwise renovate wont follow our schedule
   platformAutomerge: false,
@@ -89,6 +98,19 @@
   // 72h soak clears (see vulnerabilityAlerts below — the soak already applied,
   // strict only changes when the PR becomes visible).
   internalChecksFilter: 'strict',
+  // Lock file maintenance has no release timestamp, so with minimumReleaseAge
+  // set its `renovate/stability-days` status stays pending forever and the
+  // weekly PR never automerges (#34039, #34163). The shared preset's
+  // lockFileMaintenance exemption doesn't match: it requires the npm
+  // datasource, which a lock file maintenance update doesn't carry. With this
+  // flag Renovate passes the check only when the package manager enforces the
+  // age itself while regenerating the lock file: pnpm via the 3-day
+  // minimumReleaseAge in pnpm-workspace.yaml, npm via the `--before` date
+  // Renovate passes. The 3-day gate still applies to every package in the
+  // refreshed lock file. Experimental upstream (renovatebot/renovate#41652).
+  npm: {
+    minimumReleaseAgePackageManagerSync: true,
+  },
   timezone: 'Etc/UTC',
   // Restrict Renovate runs to the automerge windows so branch updates
   // (rebasing, force-pushes) happen around the same times automerge
@@ -104,24 +126,12 @@
   // open Renovate PRs during the workday. Setting `updateNotScheduled:
   // false` keeps existing branch maintenance inside the same windows.
   updateNotScheduled: false,
-  schedule: [
-    // Run all weekend
-    '* * * * 0,6',
-    // Run on weekday evenings
-    '* 23 * * 1-5',
-    // Run on early weekday mornings (previous day 23:00 is already
-    // covered by the evening/weekend blocks above). Extends to 05:59 to
-    // absorb GitHub Actions scheduler drift — delayed ticks were landing
-    // outside the window and doing nothing.
-    '* 0-5 * * 1-6',
-  ],
-  automergeSchedule: [
-    // Allow automerge all weekend
-    '* * * * 0,6',
-    // Allow automerge overnight on weekday evenings (11pm-5:59am UTC)
-    '* 23 * * 1-5',
-    '* 0-5 * * 1-6',
-  ],
+  // `schedule` and `automergeSchedule` (weekends, and 23:00-05:59 UTC on
+  // weekdays) live in the global config that .github/workflows/renovate.yml
+  // passes as RENOVATE_CONFIG, not here. A manual run with ignoreSchedule
+  // drops them from the global config, so package rules' own schedules,
+  // such as the weekly groups, still apply. Forcing `schedule: null`
+  // instead would override every rule's schedule as well.
   // Vulnerability alerts normally bypass Renovate's PR concurrency, hourly
   // PR, and schedule limits. Let them keep doing that so security fixes can
   // still create PRs even when normal dependency updates are capped, but keep
@@ -172,9 +182,14 @@
     // isn't guaranteed present. Both commands must be allowlisted in the
     // runner via RENOVATE_ALLOWED_COMMANDS (see
     // .github/workflows/renovate.yml).
+    // The npm projects under .github/scripts (such as i18n-review) are not in
+    // the pnpm workspace and never need a changeset, and the task cannot run
+    // there (`spawn pnpm ENOENT`), which failed renovate/artifacts on every
+    // update to them.
     {
       description: 'Auto-generate changesets for publishable package updates',
       matchManagers: ['npm'],
+      matchFileNames: ['!.github/scripts/**'],
       postUpgradeTasks: {
         commands: [
           'pnpm install --no-frozen-lockfile --filter @internal/scripts --prod --ignore-scripts',
@@ -182,6 +197,25 @@
         ],
         fileFilters: ['.changeset/**'],
         executionMode: 'branch',
+      },
+    },
+
+    // A new oxfmt often formats a few files differently, so its PR failed
+    // `format:check` until someone pushed a reformat, which made the PR
+    // "edited" and stopped Renovate merging it. Reformat the repo with the
+    // new version before Renovate commits. Two passes, because oxfmt is not
+    // always idempotent (see tools/scripts/format.ts). This replaces the
+    // changeset task for the oxfmt update only: the root and tools/gx that
+    // use it are not publishable, and the other updates in its group keep
+    // the changeset task. Allowlisted in RENOVATE_ALLOWED_COMMANDS.
+    {
+      description: 'Reformat the repo with the new oxfmt on oxfmt updates',
+      matchManagers: ['npm'],
+      matchPackageNames: ['oxfmt'],
+      postUpgradeTasks: {
+        commands: ['pnpm dlx oxfmt@{{{newVersion}}}', 'pnpm dlx oxfmt@{{{newVersion}}}'],
+        fileFilters: ['**/*'],
+        executionMode: 'update',
       },
     },
 
@@ -346,6 +380,13 @@
       matchPackageNames: ['nock'],
       allowedVersions: '<15',
     },
+    // rolldown-plugin-dts 0.29 dropped support for the TypeScript Go (tsgo)
+    // build Ghost uses. Lift this once Ghost is on TypeScript 7.1.
+    {
+      description: 'Hold rolldown-plugin-dts below 0.29 until TypeScript 7.1',
+      matchPackageNames: ['rolldown-plugin-dts'],
+      allowedVersions: '<0.29',
+    },
     // jest, supertest and sinon are test tooling, so their non-major updates
     // go to the shared preset's weekly "Test and lint tooling" group. Only
     // their majors pair with the type defs here.
@@ -426,23 +467,14 @@
       ],
     },
 
-    // shell-quote is a general library, so the shared preset's weekly
-    // "Test and lint tooling" group doesn't list it, but in Ghost only
-    // .lintstagedrc.cjs uses it. Same group and Sunday schedule as the preset.
-    {
-      description: 'shell-quote joins the weekly test and lint tooling group',
-      matchPackageNames: ['shell-quote'],
-      matchDepTypes: ['pnpm.catalog.default'],
-      matchUpdateTypes: ['minor', 'patch'],
-      groupName: 'Test and lint tooling',
-      schedule: ['* * * * 0'],
-    },
-
     // Split the broad shared TryGhost group into smaller logical lanes so
     // failures in one area (e.g. email rendering) don't block unrelated
-    // internal package updates from merging.
+    // internal package updates from merging. Each lane recurs under the
+    // same title, so it sets recreateWhen: 'auto' to keep automerging (see
+    // the global recreateWhen).
     {
       groupName: 'TryGhost runtime packages',
+      recreateWhen: 'auto',
       matchPackageNames: [
         '@tryghost/bookshelf-plugins',
         '@tryghost/database-info',
@@ -467,6 +499,7 @@
     },
     {
       groupName: 'TryGhost admin support packages',
+      recreateWhen: 'auto',
       matchPackageNames: [
         '@tryghost/color-utils',
         '@tryghost/custom-fonts',
@@ -476,6 +509,7 @@
 
     {
       groupName: 'TryGhost content and email packages',
+      recreateWhen: 'auto',
       matchPackageNames: [
         '@tryghost/config-url-helpers',
         '@tryghost/content-api',
@@ -490,6 +524,7 @@
     },
     {
       groupName: 'TryGhost test support packages',
+      recreateWhen: 'auto',
       matchPackageNames: [
         '@tryghost/email-mock-receiver',
         '@tryghost/express-test',
@@ -576,21 +611,58 @@
       automerge: true,
     },
 
-    // Docker tag changes can alter runtime/service behavior even without a
-    // manifest change. Keep those updates manual and visibly labelled; the
-    // controlled digest rule immediately below remains automergeable.
+    // Docker images. An image pinned in a CI or local dev file only runs in
+    // CI tests or on developers' machines, so its updates automerge once CI
+    // passes. An image pinned anywhere else can ship to or run in production
+    // (Dockerfile.production, and its `docker/dockerfile` syntax image), so
+    // its updates wait for a person. The rules below set the automerge
+    // default for every Docker update, then "Docker updates outside CI and
+    // local dev need human review" takes it back for every file not on its
+    // list. A new Dockerfile or workflow therefore needs a person until it is
+    // added to that list.
+
+    // Non-major tag updates (MySQL 8.3 -> 8.4 for the CI test services, an
+    // aws-cli patch for local storage) automerge after CI passes. Majors stay
+    // manual: see "Require human review for Docker major updates" below.
     {
-      description: 'Require human review for Docker tag updates',
+      description: 'Automerge non-major Docker tag updates after CI passes',
       matchDatasources: ['docker'],
-      matchUpdateTypes: ['major', 'minor', 'patch'],
-      automerge: false,
-      addLabels: ['needs:review'],
+      matchUpdateTypes: ['minor', 'patch'],
+      automerge: true,
+      automergeType: 'pr',
     },
 
-    // Batch internal Docker digest pins into a single weekly PR and
-    // automerge after CI passes. Scoped to base images we control or
-    // pin purely for build reproducibility, so digest rotations don't
-    // change runtime behavior. Frequently-rotating upstream tags
+    // We publish ghost/traffic-analytics, and Ghost's production image does
+    // not include it. Here it only backs `pnpm dev:analytics`
+    // and the CI analytics E2E lane, which runs on every PR that changes
+    // compose.dev.analytics.yaml, so that lane is the review. It releases
+    // several times a week, so take the newest soaked release once a week,
+    // on the same weekend schedule as the digest group below. Its majors
+    // stay manual and labelled, like every other Docker tag.
+    {
+      description: 'Weekly schedule for ghost/traffic-analytics minor and patch tag updates',
+      matchDatasources: ['docker'],
+      matchPackageNames: ['ghost/traffic-analytics'],
+      matchUpdateTypes: ['minor', 'patch'],
+      schedule: ['* * * * 0,6'],
+    },
+
+    // The shared preset groups every github-actions manager update into the
+    // weekly "GitHub Actions" PR, including the job container and service
+    // images in workflows (MySQL, Redis). One reviewed image then held the
+    // whole group back from automerge, as the MySQL 8.0 -> 8.3 move did in
+    // #34036. Give each image its own PR. This comes before the "Docker
+    // image digests" group below, so their digests still join that group.
+    {
+      description: 'Workflow container and service images get their own PR, not the GitHub Actions group',
+      matchManagers: ['github-actions'],
+      matchDepTypes: ['container', 'service'],
+      groupName: null,
+    },
+
+    // Batch Docker digest re-pins into a single weekly PR and automerge
+    // after CI passes. A digest re-pin keeps the same tag, so it only picks
+    // up the image's rebuild. Frequently-rotating upstream tags
     // (notably `tinybird-local:latest`) were opening ~5 individual PRs
     // per week, each running the full E2E lane (~70-150 job-min) for a
     // tweak with no runtime impact. A weekend-only `schedule` batches the
@@ -598,26 +670,60 @@
     // (all weekend, weekday evenings) lands it without human review. Sunday
     // stays in the window because updateNotScheduled: false skips
     // off-schedule branches before the automerge check.
-    // Digests for images not in this list (e.g. the pinned `redis` in
-    // ci.yml services) still open individually — they're rare and
-    // intentionally human-reviewed.
+    // This rule once listed seven images by name, so the MySQL and Redis
+    // digests fell through to the shared preset's "Docker digests" group
+    // (#34303) or their own PR (#34304), neither of which automerged. It now
+    // takes every Docker digest; the next rule moves digests outside CI and
+    // local dev back out of the group.
     {
-      description: 'Group + weekly-schedule internal Docker digest updates; automerge after CI passes',
+      description: 'Group + weekly-schedule Docker digest updates; automerge after CI passes',
       matchDatasources: ['docker'],
-      matchPackageNames: [
-        'ghost/traffic-analytics',
-        'tinybirdco/tinybird-local',
-        'python',
-        'ghcr.io/astral-sh/uv',
-        'axllent/mailpit',
-        'caddy',
-        'stripe/stripe-cli',
-      ],
       matchUpdateTypes: ['digest'],
       groupName: 'Docker image digests',
       schedule: ['* * * * 0,6'],
       automerge: true,
       automergeType: 'pr',
+      // The group recurs under the same title; see the global recreateWhen.
+      recreateWhen: 'auto',
+    },
+
+    // Docker tag changes can alter runtime/service behavior even without a
+    // manifest change, and a digest re-pin can too when the image ships.
+    // Keep every Docker update outside CI and local dev manual and visibly
+    // labelled, in its own PR, so it can't hold back the automerging digest
+    // group above. Only list files whose images run in CI tests or local
+    // dev: ci.yml's MySQL and Redis test services, tinybird.yml's Tinybird
+    // Local test service, the dev compose files, the dev and E2E runner
+    // Dockerfiles, and docker/tb-cli, which only deploys to Tinybird Local.
+    {
+      description: 'Docker updates outside CI and local dev need human review',
+      matchDatasources: ['docker'],
+      matchFileNames: [
+        '!.devcontainer/**',
+        '!.github/workflows/ci.yml',
+        '!.github/workflows/tinybird.yml',
+        '!compose.dev*.yaml',
+        '!docker/dev-gateway/**',
+        '!docker/dev-url-testing/**',
+        '!docker/fake-mailgun/**',
+        '!docker/fake-upgrades/**',
+        '!docker/ghost-dev/**',
+        '!docker/tb-cli/**',
+        '!e2e/**',
+      ],
+      groupName: null,
+      automerge: false,
+      addLabels: ['needs:review'],
+    },
+
+    // A major image update can change behavior or data formats (e.g.
+    // Redis 7 -> 8), so it waits for a person wherever the image runs.
+    {
+      description: 'Require human review for Docker major updates',
+      matchDatasources: ['docker'],
+      matchUpdateTypes: ['major'],
+      automerge: false,
+      addLabels: ['needs:review'],
     },
 
     // better-auth publishes several releases a week, so every soak-cleared
@@ -698,6 +804,18 @@
       matchJsonata: ['isVulnerabilityAlert = true'],
       automerge: true,
       automergeType: 'pr',
+    },
+
+    // The weekly "GitHub Actions" and "Test and lint tooling" groups recur
+    // under the same title, so the global recreateWhen: 'never' opened each
+    // week's PR with "Automerge: Disabled because a matching PR was
+    // automerged previously". Both groups come from the shared preset, so
+    // match them by their final group name. This stays last so every rule
+    // that sets or clears groupName has already run.
+    {
+      description: 'Keep the weekly GitHub Actions and Test and lint tooling groups automerging',
+      matchJsonata: ["groupName in ['GitHub Actions', 'Test and lint tooling']"],
+      recreateWhen: 'auto',
     },
   ],
 }
