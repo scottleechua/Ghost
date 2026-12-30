@@ -320,6 +320,8 @@ jobs:
           run_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
 
           sync_develop() {
+            git fetch origin develop
+            git checkout -B develop origin/develop
             if git cat-file -e "$NEW^{commit}" 2>/dev/null && git merge-base --is-ancestor "$NEW" HEAD; then
               echo "develop already contains upstream commit $NEW."
               return 0
@@ -408,7 +410,17 @@ jobs:
               -q '.[] | select(.headRefName | startswith("portal-sodosearch-check/")) | .number' \
               | while read -r n; do gh pr close "$n" --comment "Replaced by a newer check." --delete-branch; done
             gh pr create --base develop --head "$BRANCH" --title "$TITLE" --body-file "$report"
-            gh pr merge "$BRANCH" --merge --delete-branch
+            # GitHub computes PR mergeability asynchronously right after creation/base updates.
+            merged=false
+            for attempt in 1 2 3 4 5; do
+              if gh pr merge "$BRANCH" --merge --delete-branch; then
+                merged=true
+                break
+              fi
+              echo "PR merge attempt $attempt failed; retrying in 5s..."
+              sleep 5
+            done
+            [ "$merged" = true ] || { echo "::error::Could not merge PR for $BRANCH"; exit 1; }
           else
             open_or_comment_issue "$WORK/issue.md"
           fi
