@@ -36,14 +36,14 @@ else
 fi
 
 # Verify we're in the correct directory
-if [ ! -d "$GHOST_ROOT/apps/sodo-search" ]; then
+if [ ! -d "$GHOST_ROOT/clients/sodo-search" ]; then
     echo "Error: Could not find Ghost root directory. Please run this script from the Ghost repository."
     exit 1
 fi
 
 source "$GHOST_ROOT/scottleechua/patch-helpers.zsh" || exit 1
 
-SODOSEARCH="$GHOST_ROOT/apps/sodo-search"
+SODOSEARCH="$GHOST_ROOT/clients/sodo-search"
 SODOSEARCH_I18N_REGISTRY="$GHOST_ROOT/packages/i18n/src/registry/search.ts"
 SODOSEARCH_JS="$SODOSEARCH/umd/sodo-search.min.js"
 
@@ -52,13 +52,13 @@ SODOSEARCH_JS="$SODOSEARCH/umd/sodo-search.min.js"
 restore_sources() {
     echo "Cleaning up changes..."
     (cd "$SODOSEARCH" && git restore .)
-    # The i18n registry lives outside apps/sodo-search, so restore it explicitly
+    # The i18n registry lives outside clients/sodo-search, so restore it explicitly
     (cd "$GHOST_ROOT" && git restore "$SODOSEARCH_I18N_REGISTRY")
 }
 trap restore_sources EXIT
 
-# Get Sodosearch version
-SODOSEARCH_VERSION=$(jq -r '.version' "$SODOSEARCH/package.json")
+# Get Sodosearch version (<package.json version>+<latest commit touching SodoSearch or its en i18n>)
+SODOSEARCH_VERSION=$(app_version "$GHOST_ROOT" "clients/sodo-search" "packages/i18n/src/registry/search.ts" "packages/i18n/locales/en/search.json") || exit 1
 echo "=== Customize Sodosearch ==="
 echo "Sodosearch version: $SODOSEARCH_VERSION"
 
@@ -81,7 +81,7 @@ apply_patch "Slim i18n registry to English only" "$SODOSEARCH_I18N_REGISTRY" \
 
 # In check mode, keep the patched source as a diff, to review where each patch landed
 if [ "$CHECK" = true ] && [ -n "$PATCH_DIFF" ]; then
-    (cd "$GHOST_ROOT" && git diff -- apps/sodo-search "$SODOSEARCH_I18N_REGISTRY") > "$PATCH_DIFF"
+    (cd "$GHOST_ROOT" && git diff -- clients/sodo-search "$SODOSEARCH_I18N_REGISTRY") > "$PATCH_DIFF"
 fi
 
 echo "Build started..."

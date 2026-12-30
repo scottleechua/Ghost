@@ -10,14 +10,14 @@ else
 fi
 
 # Verify we're in the correct directory
-if [ ! -d "$GHOST_ROOT/apps/portal" ]; then
+if [ ! -d "$GHOST_ROOT/clients/portal" ]; then
     echo "Error: Could not find Ghost root directory. Please run this script from the Ghost repository."
     exit 1
 fi
 
 source "$GHOST_ROOT/scottleechua/patch-helpers.zsh" || exit 1
 
-PAGES="$GHOST_ROOT/apps/portal/src/components/pages"
+PAGES="$GHOST_ROOT/clients/portal/src/components/pages"
 
 echo "Replacing icon with logo..."
 

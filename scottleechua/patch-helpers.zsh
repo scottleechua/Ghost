@@ -28,3 +28,24 @@ apply_patch() {
         exit 1
     fi
 }
+
+# Compute the version string for a Ghost client app (<package.json version>+<short commit SHA>).
+# Ghost publishes patch releases continuously from CI without bumping package.json in git,
+# so appending the latest commit touching the app (or its en i18n files) tracks patch changes.
+#
+# Usage: app_version <ghost_root> <app_dir> [extra_paths...]
+app_version() {
+    local ghost_root="$1"
+    local app_dir="$2"
+    shift 2
+
+    local pkg_ver sha
+    pkg_ver=$(jq -r '.version' "$ghost_root/$app_dir/package.json") || return 1
+    sha=$(git -C "$ghost_root" log -n 1 --format=%h -- "$app_dir" "$@") || return 1
+
+    if [ -n "$sha" ]; then
+        echo "${pkg_ver}+${sha}"
+    else
+        echo "$pkg_ver"
+    fi
+}

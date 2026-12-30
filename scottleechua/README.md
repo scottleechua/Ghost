@@ -35,7 +35,7 @@ This script will:
 7. Apply custom accent colors for light and dark mode (if `--custom-accents` is provided; requires `--enable-dark-mode`)
 8. Build a minified Portal with `en` locale only
 9. Copy the built `portal.min.js` to your theme directory
-10. Create or update a `PORTAL-VERSION` file with the current Portal version
+10. Create or update a `PORTAL-VERSION` file with the current Portal version (`<package.json version>+<short commit SHA>`)
 11. Restore all modified source files
 
 Every patch is checked: if one no longer applies (e.g. because upstream reformatted Portal's source), the script names it, restores the source files, and exits without building.
@@ -79,7 +79,7 @@ This script will:
 3. Build a minified SodoSearch with `en` locale only
 4. Copy the built `sodo-search.min.js` to your theme directory
 5. Copy and rename `main.css` to `sodo-search-main.css` to your theme directory
-6. Create or update a `SODOSEARCH-VERSION` file with the current SodoSearch version
+6. Create or update a `SODOSEARCH-VERSION` file with the current SodoSearch version (`<package.json version>+<short commit SHA>`)
 7. Restore the original search placeholder text and styles
 
 Patches are checked the same way as in `customize-portal.zsh`, and `--check` works the same way.

@@ -35,7 +35,7 @@ permissions:
 env:
   CHECKED: fork/scottleechua/checked-upstream
   # What the scripts patch or depend on. A change anywhere else is not checked.
-  WATCHED: apps/portal apps/sodo-search packages/i18n/src/registry packages/i18n/locales/en
+  WATCHED: clients/portal clients/sodo-search packages/i18n/src/registry packages/i18n/locales/en
 
 jobs:
   patches:
@@ -88,8 +88,8 @@ jobs:
           key() { for p in $WATCHED; do git rev-parse "$1:$p" 2>/dev/null || echo "missing:$p"; done | shasum | cut -c1-10; }
           old_key=$(key "$old")
           new_key=$(key "$new")
-          portal=$(jq -r .version apps/portal/package.json)
-          search=$(jq -r .version apps/sodo-search/package.json)
+          portal=$(jq -r .version clients/portal/package.json)
+          search=$(jq -r .version clients/sodo-search/package.json)
 
           title="Portal contract check: Portal $portal, SodoSearch $search ($new_key)"
           branch="portal-contract/$new_key"

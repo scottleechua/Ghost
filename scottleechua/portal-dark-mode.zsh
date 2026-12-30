@@ -10,13 +10,13 @@ else
 fi
 
 # Verify we're in the correct directory
-if [ ! -d "$GHOST_ROOT/apps/portal" ]; then
+if [ ! -d "$GHOST_ROOT/clients/portal" ]; then
     echo "Error: Could not find Ghost root directory. Please run this script from the Ghost repository."
     exit 1
 fi
 
 # Change to portal directory
-cd "$GHOST_ROOT/apps/portal"
+cd "$GHOST_ROOT/clients/portal"
 
 source "$GHOST_ROOT/scottleechua/patch-helpers.zsh" || exit 1
 
@@ -60,7 +60,7 @@ cat > "$DARK_STYLES_FILE" << 'EOL'
     }
 EOL
 
-COMPONENTS="$GHOST_ROOT/apps/portal/src/components"
+COMPONENTS="$GHOST_ROOT/clients/portal/src/components"
 
 # Edit popup-modal.jsx to add dark mode detection
 apply_patch "Detect dark mode in popup" "$COMPONENTS/popup-modal.jsx" \
@@ -72,14 +72,18 @@ apply_patch "Pass dark mode to popup frame" "$COMPONENTS/popup-modal.jsx" \
 apply_patch "Detect dark mode in notification" "$COMPONENTS/notification.jsx" \
     sed -i '' -e "/const { type, status, message, autoHide, duration, notificationCount } = this.state;/r $TOGGLE_DARK_FILE"
 apply_patch "Pass dark mode to notification frame" "$COMPONENTS/notification.jsx" \
-    sed -i '' -e "s/testid=\"portal-notification-frame\"/testid=\"portal-notification-frame\"\n          dataDark={isParentDark}/"
+    sed -i '' -e "s/data-testid=\"portal-notification-frame\"/data-testid=\"portal-notification-frame\"\n          dataDark={isParentDark}/"
 
-# Edit frame.jsx to add dark/light class
-apply_patch "Add dark/light class to frame" "$COMPONENTS/frame.jsx" \
+# Edit frame.tsx to accept dataDark and add dark/light class
+apply_patch "Add dataDark prop type to frame" "$COMPONENTS/frame.tsx" \
+    sed -i '' -e "s/dataDir?: string | undefined;/dataDir?: string | undefined;\n  dataDark?: boolean;/"
+apply_patch "Destructure dataDark in frame render" "$COMPONENTS/frame.tsx" \
+    sed -i '' -e "s/dataDir = 'ltr',/dataDir = 'ltr',\n      dataDark: _dataDark,/"
+apply_patch "Add dark/light class to frame" "$COMPONENTS/frame.tsx" \
     sed -i '' -e "s/this.forceUpdate();/this.iframeHtml.classList.add(this.props.dataDark ? 'dark' : 'light');\n      this.forceUpdate();/"
 
-# Edit global.styles.js to add dark mode styles before the body rule
-DARK_STYLES_FILE="$DARK_STYLES_FILE" apply_patch "Add dark mode palette" "$COMPONENTS/global.styles.js" \
+# Edit global.styles.ts to add dark mode styles before the body rule
+DARK_STYLES_FILE="$DARK_STYLES_FILE" apply_patch "Add dark mode palette" "$COMPONENTS/global.styles.ts" \
     perl -0pi -e 'BEGIN { local $/; open(my $fh, "<", $ENV{DARK_STYLES_FILE}) or die; $css = <$fh>; } s/^([ \t]*body \{)$/$css$1/m'
 
 # Clean up temporary files

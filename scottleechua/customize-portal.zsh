@@ -67,22 +67,23 @@ else
 fi
 
 # Verify we're in the correct directory
-if [ ! -d "$GHOST_ROOT/apps/portal" ]; then
+if [ ! -d "$GHOST_ROOT/clients/portal" ]; then
     echo "Error: Could not find Ghost root directory. Please run this script from the Ghost repository."
     exit 1
 fi
 
 source "$GHOST_ROOT/scottleechua/patch-helpers.zsh" || exit 1
 
-PAGES="$GHOST_ROOT/apps/portal/src/components/pages"
+PORTAL="$GHOST_ROOT/clients/portal"
+PAGES="$PORTAL/src/components/pages"
 PORTAL_I18N_REGISTRY="$GHOST_ROOT/packages/i18n/src/registry/portal.ts"
 
 # Restore all modified source files to their original state using Git.
 # Runs on every exit, so a failed patch or build does not leave the source modified.
 restore_sources() {
     echo "Cleaning up changes..."
-    (cd "$GHOST_ROOT/apps/portal" && git restore .)
-    # The i18n registry lives outside apps/portal, so restore it explicitly
+    (cd "$PORTAL" && git restore .)
+    # The i18n registry lives outside clients/portal, so restore it explicitly
     (cd "$GHOST_ROOT" && git restore "$PORTAL_I18N_REGISTRY")
 }
 trap restore_sources EXIT
@@ -91,7 +92,7 @@ trap restore_sources EXIT
 replace_placeholder() {
     local original="$1"
     local replacement="$2"
-    local files=("${(@f)$(grep -rlF --exclude='*.test.*' "$original" "$GHOST_ROOT/apps/portal/src/components")}")
+    local files=("${(@f)$(grep -rlF --exclude='*.test.*' "$original" "$PORTAL/src/components")}")
 
     if [ -z "${files[1]}" ]; then
         echo "Error: placeholder '$original' not found in Portal source"
@@ -104,8 +105,8 @@ replace_placeholder() {
     done
 }
 
-# Get Portal version
-PORTAL_VERSION=$(jq -r '.version' "$GHOST_ROOT/apps/portal/package.json")
+# Get Portal version (<package.json version>+<latest commit touching Portal or its en i18n>)
+PORTAL_VERSION=$(app_version "$GHOST_ROOT" "clients/portal" "packages/i18n/src/registry/portal.ts" "packages/i18n/locales/en/portal.json") || exit 1
 echo "=== Customize Portal ==="
 echo "Portal version: $PORTAL_VERSION"
 
@@ -142,15 +143,15 @@ if [ "$HIDE_SITE_TITLE" = true ]; then
     apply_patch "Remove signup header padding and margin" "$PAGES/signup-page.jsx" \
         perl -0pi -e 's/\n[ \t]*padding: 0 32px;\n[ \t]*margin-bottom: 32px;//'
 
-    # Modify margin in frame.styles.js
-    apply_patch "Adjust newsletter selection margin" "$GHOST_ROOT/apps/portal/src/components/frame.styles.js" \
+    # Modify margin in frame.styles.ts
+    apply_patch "Adjust newsletter selection margin" "$PORTAL/src/components/frame.styles.ts" \
         sed -i '' '/\.gh-portal-newsletter-selection {/,+2 s/margin:.*;/margin: 12px auto;/'
 fi
 
 # Hide Powered by Ghost badge if flag is set
 if [ "$HIDE_POWERED_BY_GHOST" = true ]; then
     echo "Removing Powered by Ghost box"
-    apply_patch "Hide Powered by Ghost badge" "$GHOST_ROOT/apps/portal/src/components/popup-modal.jsx" \
+    apply_patch "Hide Powered by Ghost badge" "$PORTAL/src/components/popup-modal.jsx" \
         perl -pi -e "s/\+ \(hasMode\(\['preview'\]\) \? 'hidden ' : ''\) \+ pageClass/+ 'hidden ' + pageClass/g"
 fi
 
@@ -199,13 +200,13 @@ apply_patch "Slim i18n registry to English only" "$PORTAL_I18N_REGISTRY" \
 
 # In check mode, keep the patched source as a diff, to review where each patch landed
 if [ "$CHECK" = true ] && [ -n "$PATCH_DIFF" ]; then
-    (cd "$GHOST_ROOT" && git diff -- apps/portal "$PORTAL_I18N_REGISTRY") > "$PATCH_DIFF"
+    (cd "$GHOST_ROOT" && git diff -- clients/portal "$PORTAL_I18N_REGISTRY") > "$PATCH_DIFF"
 fi
 
 echo "Build started..."
 
 # Run pnpm build
-if ! (cd "$GHOST_ROOT/apps/portal" && pnpm build); then
+if ! (cd "$PORTAL" && pnpm build); then
     echo "Error: Portal build failed"
     exit 1
 fi
@@ -218,7 +219,7 @@ if [ "$CHECK" = true ]; then
 fi
 
 # Copy portal.min.js to specified repo directory
-cp "$GHOST_ROOT/apps/portal/umd/portal.min.js" "$HOME/$THEME_PATH/"
+cp "$PORTAL/umd/portal.min.js" "$HOME/$THEME_PATH/"
 echo "Copied to $THEME_PATH/portal.min.js."
 
 # Check if version needs to be updated
