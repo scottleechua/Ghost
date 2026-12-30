@@ -9,8 +9,8 @@ name: Portal contract check
 #   1. patches: scottleechua/check-patches.zsh applies every patch to upstream
 #      main and builds both apps. macOS, because the scripts use BSD sed. This
 #      job installs and runs upstream code, so its token is read-only.
-#   2. contract: Claude checks scottleechua/contract.md against the upstream
-#      diff and the patch results.
+#   2. contract: GitHub Copilot CLI checks scottleechua/contract.md against the
+#      upstream diff and the patch results.
 # Safe: opens and merges a PR that updates checked-upstream. Not safe: opens an
 # issue, or comments on the open one.
 
@@ -166,7 +166,6 @@ jobs:
       contents: write
       pull-requests: write
       issues: write
-      id-token: write
     env:
       GH_TOKEN: ${{ github.token }}
       # New check issues are assigned to this user, so that GitHub notifies them.
@@ -202,61 +201,77 @@ jobs:
       - name: Copy the scripts and contract
         run: cp -R fork/scottleechua scottleechua
 
+      - name: Install GitHub Copilot CLI
+        run: npm install -g @github/copilot
+
       - name: Check the contract
-        uses: anthropics/claude-code-action@v1
-        with:
-          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
-          claude_args: --allowedTools "Read,Grep,Glob,Write,Bash(grep:*),Bash(ls:*),Bash(head:*),Bash(wc:*),Bash(git show:*),Bash(git diff:*),Bash(git log:*)"
-          prompt: |
-            The working directory is upstream TryGhost/Ghost at ${{ env.NEW }}.
-            scottleechua/ holds a fork's scripts that patch Portal and SodoSearch
-            before building them, and the contract scottleechua/contract.md.
-            The last checked upstream commit is ${{ env.OLD }}.
+        env:
+          COPILOT_GITHUB_TOKEN: ${{ secrets.COPILOT_GITHUB_TOKEN }}
+        run: |
+          [ -n "$COPILOT_GITHUB_TOKEN" ] || { echo "::error::COPILOT_GITHUB_TOKEN secret is not set"; exit 1; }
+          IFS= read -r -d '' prompt <<EOF || true
+          The working directory is upstream TryGhost/Ghost at $NEW.
+          scottleechua/ holds a fork's scripts that patch Portal and SodoSearch
+          before building them, and the contract scottleechua/contract.md.
+          The last checked upstream commit is $OLD.
 
-            In ${{ env.WORK }}/:
-              - upstream.diff and upstream.stat: the upstream changes in the
-                watched paths (${{ env.WATCHED }}) since the last check. Empty
-                on a manual run with no change.
-              - patches/: the result of scottleechua/check-patches.zsh, which
-                applied every patch with every option and built both apps.
-                Overall: ${{ env.PATCHES }}. portal.log and sodo-search.log are
-                the script output; *-patched.diff is the source after patching,
-                if the script got that far.
+          In $WORK/:
+            - upstream.diff and upstream.stat: the upstream changes in the
+              watched paths ($WATCHED) since the last check. Empty
+              on a manual run with no change.
+            - patches/: the result of scottleechua/check-patches.zsh, which
+              applied every patch with every option and built both apps.
+              Overall: $PATCHES. portal.log and sodo-search.log are
+              the script output; *-patched.diff is the source after patching,
+              if the script got that far.
 
-            Check every item in scottleechua/contract.md against the new source.
-            Read the scripts that each item names. Use the patched diffs to see
-            where each patch landed, and the upstream diff and
-            `git show ${{ env.OLD }}:<path>` to compare old and new code.
-            An item whose code did not change is SAME. A failed patch in the
-            logs is BROKEN: say which upstream change caused it and how to
-            change the patch.
+          Check every item in scottleechua/contract.md against the new source.
+          Read the scripts that each item names. Use the patched diffs to see
+          where each patch landed, and the upstream diff and
+          \`git show $OLD:<path>\` to compare old and new code.
+          An item whose code did not change is SAME. A failed patch in the
+          logs is BROKEN: say which upstream change caused it and how to
+          change the patch.
 
-            Use the "Build environment" section of the contract to decide if a
-            change affects these scripts.
+          Use the "Build environment" section of the contract to decide if a
+          change affects these scripts.
 
-            Write the full report to ${{ env.WORK }}/report.md:
-            - First line exactly: "VERDICT: SAFE" or "VERDICT: NOT SAFE".
-              NOT SAFE if the patch check failed, if any item is BROKEN, or if
-              you cannot confirm an item. CHANGED is not BROKEN.
-            - A table: item | SAME / CHANGED / BROKEN | evidence (file:line).
-            - A short list of other upstream changes that can affect the
-              customized Portal or SodoSearch but are not in the contract, for
-              example a new page with a link button, or a new fixed color.
+          Write the full report to $WORK/report.md:
+          - First line exactly: "VERDICT: SAFE" or "VERDICT: NOT SAFE".
+            NOT SAFE if the patch check failed, if any item is BROKEN, or if
+            you cannot confirm an item. CHANGED is not BROKEN.
+          - A table: item | SAME / CHANGED / BROKEN | evidence (file:line).
+          - A short list of other upstream changes that can affect the
+            customized Portal or SodoSearch but are not in the contract, for
+            example a new page with a link button, or a new fixed color.
 
-            Also write a short summary to ${{ env.WORK }}/summary.md. It becomes
-            the GitHub issue, and a later fix starts from it, so keep only what a
-            fix needs:
-            - The same first line as report.md.
-            - For each item that is not SAME, a block in this format:
+          Also write a short summary to $WORK/summary.md. It becomes
+          the GitHub issue, and a later fix starts from it, so keep only what a
+          fix needs:
+          - The same first line as report.md.
+          - For each item that is not SAME, a block in this format:
 
-              ### <item ID>: <STATUS>
-              **Takeaway:** One sentence: does this break a customization now, and which?
-              **Action:** None / the script or contract change to make.
-              **Evidence:** upstream file:line in the new version; script and apply_patch description.
+            ### <item ID>: <STATUS>
+            **Takeaway:** One sentence: does this break a customization now, and which?
+            **Action:** None / the script or contract change to make.
+            **Evidence:** upstream file:line in the new version; script and apply_patch description.
 
-            - Put the BROKEN items first.
-            - No SAME items, no table, no other text. Use short sentences.
-            Do not edit any other file.
+          - Put the BROKEN items first.
+          - No SAME items, no table, no other text. Use short sentences.
+          Do not edit any other file.
+          EOF
+          copilot --model fusion --fusion-tier standard -p "$prompt" \
+            --allow-tool='read' \
+            --allow-tool='write' \
+            --allow-tool='shell(grep:*)' \
+            --allow-tool='shell(ls:*)' \
+            --allow-tool='shell(head:*)' \
+            --allow-tool='shell(wc:*)' \
+            --allow-tool='shell(git show:*)' \
+            --allow-tool='shell(git diff)' \
+            --allow-tool='shell(git diff:*)' \
+            --allow-tool='shell(git log)' \
+            --allow-tool='shell(git log:*)'
 
       - name: Keep the report
         if: always()
@@ -298,10 +313,6 @@ jobs:
             echo "$NEW" > scottleechua/checked-upstream
             git add scottleechua/checked-upstream
             git commit -m "Update checked upstream: Portal $PORTAL, SodoSearch $SEARCH"
-            # claude-code-action sets git up with its own app token and revokes that
-            # token when it finishes. Push with this workflow's GITHUB_TOKEN instead.
-            git config --local --unset-all http.https://github.com/.extraheader || true
-            git remote set-url origin "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
             git push origin "$BRANCH"
             # This PR includes the changes of older open check PRs, so close them.
             gh pr list --state open --json number,headRefName \

@@ -117,7 +117,7 @@ Upstream changes to Portal and SodoSearch can break the patches. Two checks catc
 
 The workflow needs:
 
-- The `CLAUDE_CODE_OAUTH_TOKEN` repository secret.
+- The `COPILOT_GITHUB_TOKEN` repository secret.
 - **Settings → Actions → General → Allow GitHub Actions to create and approve pull requests.**
 
 Run it by hand from the Actions tab (**Portal contract check → Run workflow**).
