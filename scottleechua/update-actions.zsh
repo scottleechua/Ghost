@@ -1,12 +1,12 @@
 #!/bin/zsh
 set -euo pipefail
 
-# Update SHA-pinned GitHub Actions in .github/workflows/portal-contract-check.yml
+# Update SHA-pinned GitHub Actions in .github/workflows/portal-sodosearch-sync.yml
 # to their latest GitHub release tag and peeled commit SHA.
-# Touches only portal-contract-check.yml so upstream workflows stay conflict-free.
+# Touches only portal-sodosearch-sync.yml so upstream workflows stay conflict-free.
 
 GHOST_ROOT="${0:A:h:h}"
-WORKFLOW="$GHOST_ROOT/.github/workflows/portal-contract-check.yml"
+WORKFLOW="$GHOST_ROOT/.github/workflows/portal-sodosearch-sync.yml"
 
 if [ ! -f "$WORKFLOW" ]; then
     echo "Error: $WORKFLOW not found" >&2
@@ -62,6 +62,6 @@ done
 
 if [ "$updated" -eq 1 ]; then
     echo
-    echo "Updated .github/workflows/portal-contract-check.yml. Review with:"
-    echo "  git -C $GHOST_ROOT diff .github/workflows/portal-contract-check.yml"
+    echo "Updated .github/workflows/portal-sodosearch-sync.yml. Review with:"
+    echo "  git -C $GHOST_ROOT diff .github/workflows/portal-sodosearch-sync.yml"
 fi

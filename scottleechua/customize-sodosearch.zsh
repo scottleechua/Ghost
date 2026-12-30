@@ -77,7 +77,7 @@ fi
 # English is bundled. Restored via git at cleanup.
 echo "Slimming sodo-search i18n registry to English-only translations..."
 apply_patch "Slim i18n registry to English only" "$SODOSEARCH_I18N_REGISTRY" \
-    sed -i '' "s|locales/\*/search.json|locales/en/search.json|"
+    perl -pi -e 's{locales/\*/search\.json}{locales/en/search.json}'
 
 # In check mode, keep the patched source as a diff, to review where each patch landed
 if [ "$CHECK" = true ] && [ -n "$PATCH_DIFF" ]; then

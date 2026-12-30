@@ -23,13 +23,13 @@ echo "Replacing icon with logo..."
 
 # Replace SiteIcon with SiteLogo in signup-page.jsx and signin-page.jsx
 for page in signup-page.jsx signin-page.jsx; do
-    apply_patch "Rename SiteIcon to SiteLogo" "$PAGES/$page" sed -i '' 's/SiteIcon/SiteLogo/g'
-    apply_patch "Rename siteIcon to siteLogo" "$PAGES/$page" sed -i '' 's/siteIcon/siteLogo/g'
-    apply_patch "Use site.logo instead of site.icon" "$PAGES/$page" sed -i '' 's/site\.icon/site.logo/g'
+    apply_patch "Rename SiteIcon to SiteLogo" "$PAGES/$page" perl -pi -e 's/SiteIcon/SiteLogo/g'
+    apply_patch "Rename siteIcon to siteLogo" "$PAGES/$page" perl -pi -e 's/siteIcon/siteLogo/g'
+    apply_patch "Use site.logo instead of site.icon" "$PAGES/$page" perl -pi -e 's/site\.icon/site.logo/g'
 done
 
 # Delete width = 60px
-apply_patch "Remove fixed logo width" "$PAGES/signup-page.jsx" sed -i '' '/width: 60px;/d'
+apply_patch "Remove fixed logo width" "$PAGES/signup-page.jsx" perl -ni -e 'print unless /width: 60px;/'
 
 # Replace the mobile media query block for .gh-portal-signup-logo
 apply_patch "Replace mobile logo size" "$PAGES/signup-page.jsx" \

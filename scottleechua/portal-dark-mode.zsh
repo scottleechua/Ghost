@@ -22,15 +22,9 @@ source "$GHOST_ROOT/scottleechua/patch-helpers.zsh" || exit 1
 
 echo "Applying dark mode changes..."
 
-# Create a temporary file with the dark mode code
-TOGGLE_DARK_FILE=$(mktemp)
-cat > "$TOGGLE_DARK_FILE" << 'EOL'
-        const isParentDark = window.parent.document.documentElement.getAttribute('data-theme') === 'dark';
-EOL
+TOGGLE_DARK="        const isParentDark = window.parent.document.documentElement.getAttribute('data-theme') === 'dark';"
 
-# Create a temporary file with the dark mode styles
-DARK_STYLES_FILE=$(mktemp)
-cat > "$DARK_STYLES_FILE" << 'EOL'
+DARK_STYLES=$(cat <<'EOL'
     html.dark {
         --black: #fff;
         --blackrgb: 255,255,255;
@@ -59,33 +53,30 @@ cat > "$DARK_STYLES_FILE" << 'EOL'
         background: linear-gradient(315deg, rgba(0,0,0,0.4) 0%, rgba(0,0,0,0.3) 100%);
     }
 EOL
+)
 
 COMPONENTS="$GHOST_ROOT/clients/portal/src/components"
 
 # Edit popup-modal.jsx to add dark mode detection
-apply_patch "Detect dark mode in popup" "$COMPONENTS/popup-modal.jsx" \
-    sed -i '' -e "/const isMobile = window.innerWidth < 480;/r $TOGGLE_DARK_FILE"
+TOGGLE_DARK="$TOGGLE_DARK" apply_patch "Detect dark mode in popup" "$COMPONENTS/popup-modal.jsx" \
+    perl -pi -e 's/(const isMobile = window\.innerWidth < 480;\n)/$1$ENV{TOGGLE_DARK}\n/'
 apply_patch "Pass dark mode to popup frame" "$COMPONENTS/popup-modal.jsx" \
-    sed -i '' -e "s/dataDir={this.context.dir}/dataDir={this.context.dir}\n          dataDark={isParentDark}/"
+    perl -pi -e 's/(dataDir=\{this\.context\.dir\})/$1\n          dataDark={isParentDark}/'
 
 # Edit notification.jsx to add dark mode detection
-apply_patch "Detect dark mode in notification" "$COMPONENTS/notification.jsx" \
-    sed -i '' -e "/const { type, status, message, autoHide, duration, notificationCount } = this.state;/r $TOGGLE_DARK_FILE"
+TOGGLE_DARK="$TOGGLE_DARK" apply_patch "Detect dark mode in notification" "$COMPONENTS/notification.jsx" \
+    perl -pi -e 's/(const \{ type, status, message, autoHide, duration, notificationCount \} = this\.state;\n)/$1$ENV{TOGGLE_DARK}\n/'
 apply_patch "Pass dark mode to notification frame" "$COMPONENTS/notification.jsx" \
-    sed -i '' -e "s/data-testid=\"portal-notification-frame\"/data-testid=\"portal-notification-frame\"\n          dataDark={isParentDark}/"
+    perl -pi -e 's/(data-testid="portal-notification-frame")/$1\n          dataDark={isParentDark}/'
 
 # Edit frame.tsx to accept dataDark and add dark/light class
 apply_patch "Add dataDark prop type to frame" "$COMPONENTS/frame.tsx" \
-    sed -i '' -e "s/dataDir?: string | undefined;/dataDir?: string | undefined;\n  dataDark?: boolean;/"
+    perl -pi -e 's/(dataDir\?: string \| undefined;)/$1\n  dataDark?: boolean;/'
 apply_patch "Destructure dataDark in frame render" "$COMPONENTS/frame.tsx" \
-    sed -i '' -e "s/dataDir = 'ltr',/dataDir = 'ltr',\n      dataDark: _dataDark,/"
+    perl -pi -e "s/(dataDir = 'ltr',)/\$1\n      dataDark: _dataDark,/"
 apply_patch "Add dark/light class to frame" "$COMPONENTS/frame.tsx" \
-    sed -i '' -e "s/this.forceUpdate();/this.iframeHtml.classList.add(this.props.dataDark ? 'dark' : 'light');\n      this.forceUpdate();/"
+    perl -pi -e "s/(this\.forceUpdate\(\);)/this.iframeHtml.classList.add(this.props.dataDark ? 'dark' : 'light');\n      \$1/"
 
 # Edit global.styles.ts to add dark mode styles before the body rule
-DARK_STYLES_FILE="$DARK_STYLES_FILE" apply_patch "Add dark mode palette" "$COMPONENTS/global.styles.ts" \
-    perl -0pi -e 'BEGIN { local $/; open(my $fh, "<", $ENV{DARK_STYLES_FILE}) or die; $css = <$fh>; } s/^([ \t]*body \{)$/$css$1/m'
-
-# Clean up temporary files
-rm "$TOGGLE_DARK_FILE"
-rm "$DARK_STYLES_FILE"
+DARK_STYLES="$DARK_STYLES" apply_patch "Add dark mode palette" "$COMPONENTS/global.styles.ts" \
+    perl -0pi -e 's/^([ \t]*body \{)$/$ENV{DARK_STYLES}\n$1/m'

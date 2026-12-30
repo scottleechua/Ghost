@@ -113,7 +113,7 @@ Upstream changes to Portal and SodoSearch can break the patches. Two checks catc
 - `./check-patches.zsh [<output_dir>]` runs both scripts with every option in `--check` mode. It fails if a patch no longer applies or a build fails. Run it after syncing the fork. With `<output_dir>`, it saves the logs and the patched source as diffs.
 - `contract.md` lists what each patch assumes about upstream that a patch that applies can still get wrong. When you add or change a patch, update its item.
 
-`.github/workflows/portal-contract-check.yml` runs both twice a month (the 1st and 15th) against upstream `TryGhost/Ghost` `main`, when the files that the scripts patch have changed since the commit in `checked-upstream`. If all is well (or if watched files did not change), it merges upstream `main` into `develop`, disables any newly added upstream workflows, and (when watched files changed) opens and merges a PR that updates `checked-upstream`. If not, it opens an issue (or comments on the open one) without syncing `develop`.
+`.github/workflows/portal-sodosearch-sync.yml` runs both twice a month (the 1st and 15th) against upstream `TryGhost/Ghost` `main`, when the files that the scripts patch have changed since the commit in `checked-upstream`. If all is well (or if watched files did not change), it merges upstream `main` into `develop`, disables any newly added upstream workflows, and (when watched files changed) opens and merges a PR that updates `checked-upstream`. If not, it opens an issue (or comments on the open one) without syncing `develop`.
 
 The workflow needs:
 
@@ -121,9 +121,9 @@ The workflow needs:
 - The `FORK_SYNC_TOKEN` repository secret (a PAT with **Contents**, **Workflows**, and **Actions** read/write on `scottleechua/Ghost`, so it can push upstream commits touching `.github/workflows/` and disable newly added upstream workflows).
 - **Settings → Actions → General → Allow GitHub Actions to create and approve pull requests.**
 
-Run it by hand from the Actions tab (**Portal contract check → Run workflow**).
+Run it by hand from the Actions tab (**Portal & SodoSearch check & sync → Run workflow**).
 
-To bump the SHA-pinned GitHub Actions in `.github/workflows/portal-contract-check.yml` to their latest releases without touching upstream workflows, run:
+To bump the SHA-pinned GitHub Actions in `.github/workflows/portal-sodosearch-sync.yml` to their latest releases without touching upstream workflows, run:
 
 ```bash
 make -C scottleechua update-actions
@@ -144,7 +144,7 @@ Just delete the Ghost directory and rerun a clean setup.
 ## Guidelines
 
 - Only make changes in `develop` branch; the `upstream` branch is mainly there for reference.
-- Only make changes in `scottleechua/` folder. The one exception is `.github/workflows/portal-contract-check.yml`, because GitHub only runs workflows from `.github/workflows/`.
+- Only make changes in `scottleechua/` folder. The one exception is `.github/workflows/portal-sodosearch-sync.yml`, because GitHub only runs workflows from `.github/workflows/`.
 
 ## Resources
 

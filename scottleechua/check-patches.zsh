@@ -9,7 +9,7 @@
 # If <output_dir> is given, the patched source of each app is saved there as
 # portal-patched.diff and sodo-search-patched.diff, and the build logs as *.log.
 #
-# Run it after syncing the fork. .github/workflows/portal-contract-check.yml
+# Run it after syncing the fork. .github/workflows/portal-sodosearch-sync.yml
 # also runs it against upstream Ghost.
 
 SCRIPTS="$(cd "$(dirname "$0")" && pwd)"

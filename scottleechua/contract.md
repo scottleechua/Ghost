@@ -14,12 +14,12 @@ In **Patch**, name the script and the `apply_patch` description, not a line numb
 
 Use these facts to decide if an upstream change affects these scripts.
 
-- **Where the scripts run:** macOS, with BSD `sed` (`sed -i ''`) and `perl`. The check workflow also runs on macOS.
+- **Where the scripts run:** macOS (local) and Linux (`ubuntu-latest` in GitHub Actions), using `zsh` and `perl` (portable across both).
 - **Where the output goes:** a Ghost theme ships the built `portal.min.js`, `sodo-search.min.js` and `sodo-search-main.css` (`umd/main.css`) itself, in place of the CDN copies. A theme loads them in the parent page, and Portal renders in same-origin iframes.
 - **Locale:** the site is English only. The scripts bundle only `en`.
 - **Features used on consumer sites:** Signup, signin, account management, and SodoSearch (`dunnodowhat.com` and `talk.komiks.space`). Neither site uses gift subscriptions or phone/list custom fields; changes that only affect those unused features are `CHANGED`, not `BROKEN`.
 
-The upstream commit last checked is in `scottleechua/checked-upstream`. `.github/workflows/portal-contract-check.yml` reads and updates it.
+The upstream commit last checked is in `scottleechua/checked-upstream`. `.github/workflows/portal-sodosearch-sync.yml` reads and updates it.
 
 ---
 

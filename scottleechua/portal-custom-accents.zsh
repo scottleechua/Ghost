@@ -33,35 +33,32 @@ SECONDARY_LIGHT=$2
 PRIMARY_DARK=$3
 SECONDARY_DARK=$4
 
-# Create a temporary file with the light mode custom accent variables
-LIGHT_ACCENTS_FILE=$(mktemp)
-cat > "$LIGHT_ACCENTS_FILE" << EOL
+LIGHT_ACCENTS=$(cat <<EOL
         --portal-primary-accent: ${PRIMARY_LIGHT};
         --portal-secondary-accent: ${SECONDARY_LIGHT};
 EOL
+)
 
-# Create a temporary file with the dark mode custom accent variables
-DARK_ACCENTS_FILE=$(mktemp)
-cat > "$DARK_ACCENTS_FILE" << EOL
+DARK_ACCENTS=$(cat <<EOL
         --portal-primary-accent: ${PRIMARY_DARK};
         --portal-secondary-accent: ${SECONDARY_DARK};
 EOL
+)
 
-# Create a temporary file with the link style
-LINK_STYLE_FILE=$(mktemp)
-cat > "$LINK_STYLE_FILE" << EOL
+LINK_STYLE=$(cat <<'EOL'
     a {
         color: var(--portal-primary-accent);
     }
 EOL
+)
 
 COMPONENTS="$GHOST_ROOT/clients/portal/src/components"
 
 # Edit global.styles.ts to add custom accent variables
-apply_patch "Add light accent variables" "$COMPONENTS/global.styles.ts" \
-    sed -i '' -e "/:root {/r $LIGHT_ACCENTS_FILE"
-apply_patch "Add dark accent variables" "$COMPONENTS/global.styles.ts" \
-    sed -i '' -e "/html.dark {/r $DARK_ACCENTS_FILE"
+INSERT="$LIGHT_ACCENTS" apply_patch "Add light accent variables" "$COMPONENTS/global.styles.ts" \
+    perl -pi -e 's/(:root \{\n)/$1$ENV{INSERT}\n/'
+INSERT="$DARK_ACCENTS" apply_patch "Add dark accent variables" "$COMPONENTS/global.styles.ts" \
+    perl -pi -e 's/(html\.dark \{\n)/$1$ENV{INSERT}\n/'
 
 # Delete the brand color from the link buttons ('Sign in' / 'Sign up') on every page that has one
 for page in signup-page.jsx signin-page.jsx offer-page.jsx support-success.tsx; do
@@ -70,8 +67,8 @@ for page in signup-page.jsx signin-page.jsx offer-page.jsx support-success.tsx; 
 done
 
 # Add link style to .gh-portal-signup-terms-content p in signup-page.jsx
-apply_patch "Color terms links with primary accent" "$COMPONENTS/pages/signup-page.jsx" \
-    sed -i '' -e "/\.gh-portal-signup-terms-content p {/r $LINK_STYLE_FILE"
+INSERT="$LINK_STYLE" apply_patch "Color terms links with primary accent" "$COMPONENTS/pages/signup-page.jsx" \
+    perl -pi -e 's/(\.gh-portal-signup-terms-content p \{\n)/$1$ENV{INSERT}\n/'
 
 # Use the accents for primary buttons in action-button.tsx: primary accent as
 # background, secondary accent as text color.
@@ -82,9 +79,4 @@ apply_patch "Use secondary accent as button text color" "$COMPONENTS/common/acti
 
 # Modify background in switch.tsx
 apply_patch "Use primary accent for switches" "$COMPONENTS/common/switch.tsx" \
-    sed -i '' '/\.gh-portal-for-switch input:checked \+ .input-toggle-component {/,+1 s/background:.*;/background: var(--portal-primary-accent);/'
-
-# Clean up temporary files
-rm "$LIGHT_ACCENTS_FILE"
-rm "$DARK_ACCENTS_FILE"
-rm "$LINK_STYLE_FILE"
+    perl -0pi -e 's/(\.gh-portal-for-switch input:checked \+ \.input-toggle-component \{\n[ \t]*)background:[^\n]*;/${1}background: var(--portal-primary-accent);/'

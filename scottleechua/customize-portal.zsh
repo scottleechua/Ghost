@@ -145,7 +145,7 @@ if [ "$HIDE_SITE_TITLE" = true ]; then
 
     # Modify margin in frame.styles.ts
     apply_patch "Adjust newsletter selection margin" "$PORTAL/src/components/frame.styles.ts" \
-        sed -i '' '/\.gh-portal-newsletter-selection {/,+2 s/margin:.*;/margin: 12px auto;/'
+        perl -0pi -e 's/(\.gh-portal-newsletter-selection \{\n(?:[^\n]*\n){0,2}?[ \t]*)margin:[^\n]*;/${1}margin: 12px auto;/'
 fi
 
 # Hide Powered by Ghost badge if flag is set
@@ -196,7 +196,7 @@ fi
 # English is bundled. Restored via git at cleanup.
 echo "Slimming Portal i18n registry to English-only translations..."
 apply_patch "Slim i18n registry to English only" "$PORTAL_I18N_REGISTRY" \
-    sed -i '' "s|locales/\*/portal.json|locales/en/portal.json|"
+    perl -pi -e 's{locales/\*/portal\.json}{locales/en/portal.json}'
 
 # In check mode, keep the patched source as a diff, to review where each patch landed
 if [ "$CHECK" = true ] && [ -n "$PATCH_DIFF" ]; then

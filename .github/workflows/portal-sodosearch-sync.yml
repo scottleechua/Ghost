@@ -1,4 +1,4 @@
-name: Portal contract check
+name: Portal & SodoSearch check & sync
 
 # Fork-only workflow for the scripts in scottleechua/. It keeps them working
 # against upstream TryGhost/Ghost, before the fork syncs.
@@ -7,8 +7,8 @@ name: Portal contract check
 # scottleechua/checked-upstream. When Portal, SodoSearch or the i18n files that
 # the scripts patch have changed:
 #   1. patches: scottleechua/check-patches.zsh applies every patch to upstream
-#      main and builds both apps. macOS, because the scripts use BSD sed. This
-#      job installs and runs upstream code, so its token is read-only.
+#      main and builds both apps. This job installs and runs upstream code, so
+#      its token is read-only.
 #   2. contract: GitHub Copilot CLI checks scottleechua/contract.md against the
 #      upstream diff and the patch results.
 # Safe (or no watched-path changes): merges upstream main into develop, disables
@@ -28,7 +28,7 @@ on:
         default: true
 
 concurrency:
-  group: portal-contract-check
+  group: portal-sodosearch-sync
   cancel-in-progress: false
 
 permissions:
@@ -42,7 +42,7 @@ env:
 jobs:
   patches:
     if: github.repository == 'scottleechua/Ghost'
-    runs-on: macos-latest
+    runs-on: ubuntu-latest
     permissions:
       contents: read
       issues: read
@@ -96,8 +96,8 @@ jobs:
           portal=$(jq -r .version clients/portal/package.json)
           search=$(jq -r .version clients/sodo-search/package.json)
 
-          title="Portal contract check: Portal $portal, SodoSearch $search ($new_key)"
-          branch="portal-contract/$new_key"
+          title="Portal & SodoSearch check: Portal $portal, SodoSearch $search ($new_key)"
+          branch="portal-sodosearch-check/$new_key"
 
           run=true
           sync_only=false
@@ -154,6 +154,7 @@ jobs:
         id: p
         if: steps.v.outputs.run == 'true'
         run: |
+          command -v zsh >/dev/null || (sudo apt-get update -qq && sudo apt-get install -y -qq zsh)
           # The scripts find the Ghost root from their own location.
           cp -R fork/scottleechua scottleechua
           if zsh scottleechua/check-patches.zsh "$WORK/patches"; then
@@ -336,9 +337,9 @@ jobs:
               return 1
             fi
             git push origin HEAD:develop
-            # Disable any newly added upstream workflows so only portal-contract-check.yml runs.
+            # Disable any newly added upstream workflows so only portal-sodosearch-sync.yml runs.
             GH_TOKEN="$FORK_SYNC_TOKEN" gh api "repos/$GITHUB_REPOSITORY/actions/workflows?per_page=100" \
-              --jq '.workflows[] | select(.state == "active" and .path != ".github/workflows/portal-contract-check.yml") | .id' \
+              --jq '.workflows[] | select(.state == "active" and .path != ".github/workflows/portal-sodosearch-sync.yml") | .id' \
               | while read -r id; do
                   GH_TOKEN="$FORK_SYNC_TOKEN" gh api -X PUT "repos/$GITHUB_REPOSITORY/actions/workflows/$id/disable" || true
                 done
@@ -347,7 +348,7 @@ jobs:
 
           open_or_comment_issue() {
             local body_file="$1"
-            open=$(gh issue list --state open --search '"Portal contract check" in:title' \
+            open=$(gh issue list --state open --search '"Portal & SodoSearch check" in:title' \
               --json number -q '.[0].number')
             if [ -n "$open" ]; then
               { echo "## $TITLE"; echo; cat "$body_file"; } > "$WORK/comment.md"
@@ -404,7 +405,7 @@ jobs:
             git push origin "$BRANCH"
             # This PR includes the changes of older open check PRs, so close them.
             gh pr list --state open --json number,headRefName \
-              -q '.[] | select(.headRefName | startswith("portal-contract/")) | .number' \
+              -q '.[] | select(.headRefName | startswith("portal-sodosearch-check/")) | .number' \
               | while read -r n; do gh pr close "$n" --comment "Replaced by a newer check." --delete-branch; done
             gh pr create --base develop --head "$BRANCH" --title "$TITLE" --body-file "$report"
             gh pr merge "$BRANCH" --merge --delete-branch
