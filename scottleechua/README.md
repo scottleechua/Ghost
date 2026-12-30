@@ -123,6 +123,12 @@ The workflow needs:
 
 Run it by hand from the Actions tab (**Portal contract check → Run workflow**).
 
+To bump the SHA-pinned GitHub Actions in `.github/workflows/portal-contract-check.yml` to their latest releases without touching upstream workflows, run:
+
+```bash
+make -C scottleechua update-actions
+```
+
 ## Updating dependencies inside portal or sodo-search
 
 Just delete the Ghost directory and rerun a clean setup.
