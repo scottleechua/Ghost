@@ -98,7 +98,7 @@ catalog:
   '@storybook/react-vite': 10.6.11
   '@tailwindcss/postcss': 4.3.5
   '@tailwindcss/vite': 4.3.5
-  '@tanstack/react-query': 5.108.9
+  '@tanstack/react-query': 5.108.10
   '@tanstack/react-virtual': 3.15.4
   '@testing-library/dom': 10.4.2
   '@testing-library/jest-dom': 8.0.0
@@ -111,7 +111,7 @@ catalog:
   '@tryghost/helpers': 1.1.112
   '@tryghost/http-cache-utils': 2.4.0
   '@tryghost/logging': 6.2.0
-  '@tryghost/mg-clean-html': 0.13.14
+  '@tryghost/mg-clean-html': 0.13.15
   '@tryghost/metrics': 3.8.0
   '@tryghost/mongo-knex': 0.13.2
   '@tryghost/nql': 0.14.3
@@ -146,7 +146,7 @@ catalog:
   '@vitest/browser-playwright': 5.1.2
   '@vitest/coverage-v8': 5.1.2
   '@vitest/ui': 5.1.2
-  ajv: 8.20.0
+  ajv: 8.21.0
   ajv-formats: 3.0.1
   aria-hidden: 1.2.6
   better-auth: 1.7.32
@@ -177,7 +177,7 @@ catalog:
   file-type: 21.3.4
   flexsearch: 0.7.43
   fs-extra: 11.4.1
-  glob: 15.0.12
+  glob: 15.0.16
   globals: 17.15.1
   got: 16.3.2
   highlight.js: 11.13.0
@@ -197,7 +197,7 @@ catalog:
   knex-migrator: 6.5.1
   libphonenumber-js: 1.13.18
   lodash: 4.18.1
-  lru-cache: 11.6.6
+  lru-cache: 11.6.8
   luxon: 3.7.2
   lucide-react: 1.96.0
   mingo: 2.5.3
